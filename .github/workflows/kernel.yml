@@ -1,0 +1,57 @@
+# Build only the r5q kernel, DTB and DTBO with the same toolchain as the ROM
+# build (sm8150-common BoardConfigCommon.mk). Takes minutes, not hours.
+name: r5q kernel
+
+on:
+  workflow_dispatch:
+  push:
+    paths: [.github/workflows/kernel.yml]
+
+jobs:
+  kernel:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - name: Fetch sources and toolchains
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends bc bison flex libssl-dev libelf-dev cpio
+          git clone -q --depth 1 -b lineage-24.0-r5q https://github.com/vgs499p/android_kernel_samsung_sm8150 kernel
+          git clone -q --depth 1 -b lineage-20.0 https://github.com/LineageOS/android_prebuilts_clang_kernel_linux-x86_clang-r416183b clang
+          git clone -q --depth 1 -b lineage-19.1 https://github.com/LineageOS/android_prebuilts_gcc_linux-x86_aarch64_aarch64-linux-android-4.9 gcc64
+          git clone -q --depth 1 -b lineage-19.1 https://github.com/LineageOS/android_prebuilts_gcc_linux-x86_arm_arm-linux-androideabi-4.9 gcc32
+
+      - name: Build
+        run: |
+          C=$PWD/clang/bin
+          args=(O=$PWD/out ARCH=arm64
+            CC=$C/clang HOSTCC=$C/clang HOSTCXX=$C/clang++ HOSTAR=$C/llvm-ar HOSTLD=$C/ld.lld
+            CLANG_TRIPLE=aarch64-linux-gnu-
+            CROSS_COMPILE=$PWD/gcc64/bin/aarch64-linux-android-
+            CROSS_COMPILE_ARM32=$PWD/gcc32/bin/arm-linux-androideabi-
+            CONFIG_BUILD_ARM64_DT_OVERLAY=y)
+          cd kernel
+          make "${args[@]}" r5q_eur_open_defconfig
+          set +e
+          make "${args[@]}" -j"$(nproc)" > ../build.log 2>&1
+          rc=$?
+          tail -n 40 ../build.log
+          exit $rc
+
+      - name: Report
+        if: always()
+        run: |
+          ls -la out/arch/arm64/boot/ 2>/dev/null || true
+          find out/arch/arm64/boot/dts -name '*.dtb*' 2>/dev/null | head -20
+          grep -nE ' error|Error [0-9]' build.log | head -40 || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r5q-kernel
+          path: |
+            build.log
+            out/arch/arm64/boot/Image
+            out/arch/arm64/boot/dts/**/*.dtb*
+          if-no-files-found: ignore
+          retention-days: 7

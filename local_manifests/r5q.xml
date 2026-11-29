@@ -3,16 +3,15 @@
      Unofficial LineageOS 24.0 for the Samsung Galaxy S10 Lite (r5q, SM-G770F) -->
 <manifest>
   <remote name="me" fetch="https://github.com/vgs499p" />
-  <remote name="r5qkernel" fetch="https://github.com/sunmughan" />
 
   <project path="device/samsung/r5q" name="android_device_samsung_r5q"
            remote="me" revision="lineage-24.0" />
   <!-- gts6l common tree plus the r5q gates -->
   <project path="device/samsung/sm8150-common" name="android_device_samsung_sm8150-common"
            remote="me" revision="lineage-24.0-r5q" />
-  <!-- Samsung Android 13 kernel source for SM-G770F (unverified mirror) -->
-  <project path="kernel/samsung/r5q" name="samsung_kernel_r5q"
-           remote="r5qkernel" revision="master" clone-depth="1" />
+  <!-- gts6l sm8150 kernel plus the r5q DTS, camera driver and defconfig -->
+  <project path="kernel/samsung/sm8150" name="android_kernel_samsung_sm8150"
+           remote="me" revision="lineage-24.0-r5q" clone-depth="1" />
   <!-- Private: proprietary blobs, never in a public repo -->
   <!-- <project path="vendor/samsung" name="proprietary_vendor_samsung_r5q" remote="me" revision="lineage-24.0" /> -->
 
