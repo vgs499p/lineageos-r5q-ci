@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copy this to device.xml (any *.xml in this folder is used) and point it at your trees.
+  Paths and branch names are placeholders for an S10 Lite (Snapdragon 855 / sm8150) port.
+-->
+<manifest>
+  <remote name="mine" fetch="https://github.com/YOUR_GITHUB_USER" />
+
+  <project name="android_device_samsung_CODENAME" path="device/samsung/CODENAME"
+           remote="mine" revision="lineage-22.2" />
+  <project name="android_device_samsung_sm8150-common" path="device/samsung/sm8150-common"
+           remote="mine" revision="lineage-22.2" />
+  <project name="android_kernel_samsung_sm8150" path="kernel/samsung/sm8150"
+           remote="mine" revision="lineage-22.2" clone-depth="1" />
+  <project name="proprietary_vendor_samsung_CODENAME" path="vendor/samsung/CODENAME"
+           remote="mine" revision="lineage-22.2" clone-depth="1" />
+</manifest>

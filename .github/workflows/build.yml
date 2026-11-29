@@ -1,0 +1,111 @@
+# Relay build: each job builds for ~4-5 h, saves out/ to a temporary release, and
+# triggers the next stage, which re-syncs the same pinned source, restores out/
+# and continues where ninja stopped. Runs on free standard runners (public repo).
+name: LineageOS relay build
+
+on:
+  workflow_dispatch:
+    inputs:
+      device:
+        description: Device codename (the folder name in device/<vendor>/)
+        required: true
+      lunch_target:
+        description: Full lunch target, e.g. lineage_<codename>-bp1a-userdebug
+        required: true
+      lineage_branch:
+        description: LineageOS branch your device trees target, e.g. lineage-22.2
+        required: true
+      max_stages:
+        description: Give up after this many stages
+        default: "6"
+      stage:
+        description: Internal. Leave at 1
+        default: "1"
+      state_tag:
+        description: Internal. Leave empty
+        default: ""
+
+permissions:
+  contents: write   # create/delete state + output releases
+  actions: write    # trigger the next stage
+
+concurrency:
+  group: lineage-${{ inputs.device }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: ${{ inputs.device }} stage ${{ inputs.stage }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    env:
+      GH_TOKEN: ${{ github.token }}
+      DEVICE: ${{ inputs.device }}
+      LUNCH_TARGET: ${{ inputs.lunch_target }}
+      LINEAGE_BRANCH: ${{ inputs.lineage_branch }}
+      MAX_STAGES: ${{ inputs.max_stages }}
+      STAGE: ${{ inputs.stage }}
+      STATE_TAG: ${{ inputs.state_tag }}
+      SRC: /build/src
+      OUT_DIR: /build/out           # same absolute path every stage
+      BUILD_USERNAME: builder        # constant, so build info doesn't change between stages
+      BUILD_HOSTNAME: github-ci
+      JOB_BUDGET_MIN: "350"          # leave a 10 min margin under the 360 min limit
+      PACK_RESERVE_MIN: "50"         # time reserved to compress and upload out/
+    steps:
+      - name: Start clock
+        run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
+
+      - name: Check stage limit
+        run: |
+          if (( STAGE > MAX_STAGES )); then
+            echo "::error::Reached max_stages=$MAX_STAGES without finishing"; exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: bash scripts/install-deps.sh
+
+      - name: Build a big compressed volume
+        run: bash scripts/prepare-disk.sh
+
+      - name: Load build state metadata
+        run: bash scripts/state.sh meta
+
+      - name: Sync source
+        run: bash scripts/sync-source.sh
+
+      - name: Restore out/ from previous stage
+        if: inputs.state_tag != ''
+        run: bash scripts/state.sh restore
+
+      - name: Build
+        id: build
+        run: bash scripts/build.sh
+
+      - name: Save state and queue next stage
+        if: steps.build.outputs.result == 'timeout'
+        run: |
+          rm -rf "$SRC"   # next stage re-syncs it; frees space and inodes
+          bash scripts/state.sh save
+          bash scripts/state.sh next
+
+      - name: Publish ROM
+        if: steps.build.outputs.result == 'done'
+        run: bash scripts/publish.sh
+
+      - name: Delete previous stage's state
+        if: success() && inputs.state_tag != ''
+        run: gh release delete "$STATE_TAG" --cleanup-tag -y
+
+      - name: Upload logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-stage-${{ inputs.stage }}
+          path: |
+            /build/out/error.log
+            /build/out/verbose.log*
+          if-no-files-found: ignore
+          retention-days: 7

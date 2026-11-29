@@ -1,0 +1,25 @@
+# Run this first (about 5 minutes). It shows how much CPU, RAM and disk the free
+# runner really gives you after cleanup, so you know whether the relay build will fit.
+name: Probe runner capacity
+
+on: workflow_dispatch
+
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash scripts/install-deps.sh
+      - run: bash scripts/prepare-disk.sh
+      - name: Report
+        run: |
+          {
+            echo "## Runner capacity"
+            echo '```'
+            echo "CPUs: $(nproc)"
+            free -h
+            df -h /build
+            sudo btrfs filesystem usage -g /build | head -n 12
+            echo '```'
+            echo "A full LineageOS build needs roughly 120 GB or more raw on /build (with zstd compression)."
+          } >> "$GITHUB_STEP_SUMMARY"
