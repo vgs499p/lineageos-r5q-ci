@@ -40,6 +40,8 @@ if [[ ! -f $pinned ]]; then
   repo manifest -r -o "$pinned"
 fi
 
+bash "$GITHUB_WORKSPACE/scripts/extract-vendor.sh"
+
 if [[ ${PRUNE_REPO:-1} == 1 ]]; then
   # The build doesn't need git history. Dropping the object store frees ~15-25 GB.
   # Side effect: `git` no longer works inside the tree (most build scripts don't care).

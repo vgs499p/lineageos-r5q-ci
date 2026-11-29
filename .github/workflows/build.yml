@@ -47,6 +47,9 @@ jobs:
       STAGE: ${{ inputs.stage }}
       STATE_TAG: ${{ inputs.state_tag }}
       SRC: /build/src
+      VENDOR_TOKEN: ${{ secrets.VENDOR_TOKEN }}   # read-only token for the private blob repo
+      VENDOR_REPO: vgs499p/proprietary_vendor_samsung_r5q
+      FW_TAG: fw-G770FXXS9HXA1
       OUT_DIR: /build/out           # same absolute path every stage
       BUILD_USERNAME: builder        # constant, so build info doesn't change between stages
       BUILD_HOSTNAME: github-ci
