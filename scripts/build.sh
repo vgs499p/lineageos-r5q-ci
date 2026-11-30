@@ -25,6 +25,8 @@ deadline=$(( $(date +%s) + minutes * 60 ))
 
 # Keep the runner agent alive under memory pressure: exempt it from the OOM killer
 # and give the build the lowest CPU/IO priority, so it is the build that gets killed.
+# run_m also caps the build's RAM (MemoryHigh) so the rest is pushed to swap and the
+# system keeps a few GB of real memory for the runner's network heartbeat.
 for pid in $(pgrep -f 'Runner.(Listener|Worker)|actions-runner|provjobd' || true); do
   echo -1000 | sudo tee "/proc/$pid/oom_score_adj" >/dev/null || true
 done
@@ -34,7 +36,9 @@ done
 run_m() {  # run_m TARGET: m TARGET until the deadline, SIGINT on timeout
   local left=$(( (deadline - $(date +%s)) / 60 ))
   (( left > 0 )) || return 124
-  timeout -s INT -k 10m "${left}m" nice -n 19 ionice -c 3 env OUT_DIR=out bash -c '
+  sudo -E systemd-run --quiet --scope --uid="$(id -u)" --gid="$(id -g)" \
+    -p MemoryHigh="${BUILD_MEM_HIGH:-12G}" -p MemorySwapMax=infinity \
+    env PATH="$PATH" HOME="$HOME" USER="$(id -un)" timeout -s INT -k 10m "${left}m" nice -n 19 ionice -c 3 env OUT_DIR=out bash -c '
     source build/envsetup.sh >/dev/null
     lunch "$1" && m "$2" -j"$(nproc)"
   ' _ "$LUNCH_TARGET" "$1"
