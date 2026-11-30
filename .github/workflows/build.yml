@@ -52,6 +52,7 @@ jobs:
       FW_TAG: fw-G770FXXS9HXA1
       OUT_DIR: /build/src/out       # Android 17 requires OUT_DIR inside the tree; same path every stage
       SOONG_NINJA: ninja            # resume relies on ninja's mtime checks
+      GOGC: "20"                    # Soong analysis peaks above RAM + swap at Go's default of 100
       BUILD_USERNAME: builder        # constant, so build info doesn't change between stages
       BUILD_HOSTNAME: github-ci
       JOB_BUDGET_MIN: "350"          # leave a 10 min margin under the 360 min limit
