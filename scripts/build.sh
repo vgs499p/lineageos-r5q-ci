@@ -21,15 +21,38 @@ echo "Stage $STAGE: building for up to $minutes min (setup took $elapsed min)"
   done ) &
 monitor=$!
 
-set +e
+deadline=$(( $(date +%s) + minutes * 60 ))
+
 # OUT_DIR stays absolute for the other scripts; the build itself gets the default
 # relative "out" (= $SRC/out), as Android 17 rejects some paths under an absolute OUT_DIR.
-timeout -s INT -k 10m "${minutes}m" env OUT_DIR=out bash -c '
-  source build/envsetup.sh >/dev/null
-  lunch "$1" && m bacon -j"$(nproc)"
-' _ "$LUNCH_TARGET"
+run_m() {  # run_m TARGET: m TARGET until the deadline, SIGINT on timeout
+  local left=$(( (deadline - $(date +%s)) / 60 ))
+  (( left > 0 )) || return 124
+  timeout -s INT -k 10m "${left}m" env OUT_DIR=out bash -c '
+    source build/envsetup.sh >/dev/null
+    lunch "$1" && m "$2" -j"$(nproc)"
+  ' _ "$LUNCH_TARGET" "$1"
+}
+
+# Phase 1: Soong/Kati analysis only. It needs more memory than RAM + zram + the disk
+# swap file, so a temporary swap file on the build volume is added just for it, and
+# removed again before compiling so out/ gets the space back.
+ANALYSIS_SWAP_GB=${ANALYSIS_SWAP_GB:-40}
+sudo btrfs filesystem mkswapfile --size "${ANALYSIS_SWAP_GB}g" /build/analysis.swap
+sudo swapon --priority 1 /build/analysis.swap
+set +e
+run_m nothing
 rc=$?
 set -e
+sudo swapoff /build/analysis.swap && sudo rm -f /build/analysis.swap
+
+# Phase 2: the real build, if analysis finished in time
+if (( rc == 0 )); then
+  set +e
+  run_m bacon
+  rc=$?
+  set -e
+fi
 kill "$monitor" 2>/dev/null || true
 
 case $rc in
