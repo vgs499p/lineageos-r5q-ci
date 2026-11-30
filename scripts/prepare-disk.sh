@@ -44,6 +44,9 @@ sudo swapon --priority 10 "${swapdir%/}/swapfile"
 # compresses well, so zram (compressed swap in RAM) is used before the disk swap.
 ZRAM_GB=${ZRAM_GB:-16}
 if sudo modprobe zram num_devices=1 2>/dev/null; then
+  # Newer runner images already set up zram0 as swap; reset it before resizing
+  sudo swapoff /dev/zram0 2>/dev/null || true
+  echo 1 | sudo tee /sys/block/zram0/reset >/dev/null
   echo zstd | sudo tee /sys/block/zram0/comp_algorithm >/dev/null || true
   echo "${ZRAM_GB}G" | sudo tee /sys/block/zram0/disksize >/dev/null
   sudo mkswap -q /dev/zram0
