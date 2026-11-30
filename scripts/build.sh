@@ -22,7 +22,9 @@ echo "Stage $STAGE: building for up to $minutes min (setup took $elapsed min)"
 monitor=$!
 
 set +e
-timeout -s INT -k 10m "${minutes}m" bash -c '
+# OUT_DIR stays absolute for the other scripts; the build itself gets the default
+# relative "out" (= $SRC/out), as Android 17 rejects some paths under an absolute OUT_DIR.
+timeout -s INT -k 10m "${minutes}m" env OUT_DIR=out bash -c '
   source build/envsetup.sh >/dev/null
   lunch "$1" && m bacon -j"$(nproc)"
 ' _ "$LUNCH_TARGET"
