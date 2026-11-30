@@ -51,6 +51,7 @@ jobs:
       VENDOR_REPO: vgs499p/proprietary_vendor_samsung_r5q
       FW_TAG: fw-G770FXXS9HXA1
       OUT_DIR: /build/out           # same absolute path every stage
+      SOONG_NINJA: ninja            # resume relies on ninja's mtime checks; Siso also fails with OUT_DIR outside the tree
       BUILD_USERNAME: builder        # constant, so build info doesn't change between stages
       BUILD_HOSTNAME: github-ci
       JOB_BUDGET_MIN: "350"          # leave a 10 min margin under the 360 min limit
