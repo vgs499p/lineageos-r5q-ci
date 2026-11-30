@@ -41,7 +41,7 @@ restore)
   echo "Restoring out/ from ${#parts[@]} chunks"
   for p in "${parts[@]}"; do
     gh release download "$STATE_TAG" -p "$p" -O -
-  done | zstd -d -T0 | tar -x -C /build
+  done | zstd -d -T0 | tar -x -C "$(dirname "${OUT_DIR:?}")"
   du -sh "${OUT_DIR:?}" || true
   ;;
 

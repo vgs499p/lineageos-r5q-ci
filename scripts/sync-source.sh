@@ -49,7 +49,7 @@ if [[ ${PRUNE_REPO:-1} == 1 ]]; then
 fi
 
 echo "Normalising source mtimes"
-find "$SRC" -mindepth 1 -path "$SRC/.repo" -prune -o -print0 \
+find "$SRC" -mindepth 1 \( -path "$SRC/.repo" -o -path "$SRC/out" \) -prune -o -print0 \
   | xargs -0 -n 4000 -P "$(nproc)" touch -h -c -d @946684800
 
 df -h /build

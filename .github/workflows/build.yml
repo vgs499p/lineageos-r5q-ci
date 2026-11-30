@@ -50,8 +50,8 @@ jobs:
       VENDOR_TOKEN: ${{ secrets.VENDOR_TOKEN }}   # read-only token for the private blob repo
       VENDOR_REPO: vgs499p/proprietary_vendor_samsung_r5q
       FW_TAG: fw-G770FXXS9HXA1
-      OUT_DIR: /build/out           # same absolute path every stage
-      SOONG_NINJA: ninja            # resume relies on ninja's mtime checks; Siso also fails with OUT_DIR outside the tree
+      OUT_DIR: /build/src/out       # Android 17 requires OUT_DIR inside the tree; same path every stage
+      SOONG_NINJA: ninja            # resume relies on ninja's mtime checks
       BUILD_USERNAME: builder        # constant, so build info doesn't change between stages
       BUILD_HOSTNAME: github-ci
       JOB_BUDGET_MIN: "350"          # leave a 10 min margin under the 360 min limit
@@ -91,7 +91,8 @@ jobs:
       - name: Save state and queue next stage
         if: steps.build.outputs.result == 'timeout'
         run: |
-          rm -rf "$SRC"   # next stage re-syncs it; frees space and inodes
+          # The next stage re-syncs the source; keep only out/ to free space and inodes
+          find "$SRC" -mindepth 1 -maxdepth 1 ! -name out -exec rm -rf {} +
           bash scripts/state.sh save
           bash scripts/state.sh next
 
@@ -109,7 +110,7 @@ jobs:
         with:
           name: logs-stage-${{ inputs.stage }}
           path: |
-            /build/out/error.log
-            /build/out/verbose.log*
+            /build/src/out/error.log
+            /build/src/out/verbose.log*
           if-no-files-found: ignore
           retention-days: 7
