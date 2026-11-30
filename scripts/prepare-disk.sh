@@ -7,7 +7,7 @@
 set -euo pipefail
 
 MNT=/build
-SWAP_GB=${SWAP_GB:-20}
+SWAP_GB=${SWAP_GB:-28}
 ROOT_RESERVE_GB=${ROOT_RESERVE_GB:-6}   # left on / for the runner, logs, /tmp
 
 report() { echo "::group::$1"; df -h / /mnt 2>/dev/null || true; free -h; nproc; echo "::endgroup::"; }
@@ -38,8 +38,20 @@ if $separate_mnt; then swapdir=/mnt; fi
 sudo fallocate -l "${SWAP_GB}G" "${swapdir%/}/swapfile"
 sudo chmod 600 "${swapdir%/}/swapfile"
 sudo mkswap -q "${swapdir%/}/swapfile"
-sudo swapon "${swapdir%/}/swapfile"
-sudo sysctl -q vm.swappiness=10
+sudo swapon --priority 10 "${swapdir%/}/swapfile"
+
+# Soong's analysis of Android 17 needs more than RAM + 20 GB swap. Its Go heap
+# compresses well, so zram (compressed swap in RAM) is used before the disk swap.
+ZRAM_GB=${ZRAM_GB:-16}
+if sudo modprobe zram num_devices=1 2>/dev/null; then
+  echo zstd | sudo tee /sys/block/zram0/comp_algorithm >/dev/null || true
+  echo "${ZRAM_GB}G" | sudo tee /sys/block/zram0/disksize >/dev/null
+  sudo mkswap -q /dev/zram0
+  sudo swapon --priority 100 /dev/zram0
+else
+  echo "::warning::zram not available; disk swap only"
+fi
+sudo sysctl -q vm.swappiness=100
 
 devs=()
 add_loop() {
