@@ -43,8 +43,30 @@ fi
 
 repo sync "${args[@]}" || { echo "Sync failed, retrying gently"; repo sync "${args[@]}" -j4; }
 
+changed=$STATE_DIR/changed-files
+: > "$changed"
 if [[ ! -f $pinned ]]; then
   repo manifest -r -o "$pinned"
+else
+  # Our own trees (remote "me") follow their branch tips, so fixes reach a running
+  # relay. Files that differ from the previous stage are listed, to be given a new
+  # mtime below; ninja would miss them otherwise. pinned.xml is updated in place
+  # and saved with the next state.
+  while read -r path upstream; do
+    git -C "$path" fetch -q --depth=1 me "$upstream"
+    new=$(git -C "$path" rev-parse FETCH_HEAD)
+    [[ $new == "$(git -C "$path" rev-parse HEAD)" ]] && continue
+    echo "$path: following $upstream to $new"
+    git -C "$path" diff --name-only HEAD FETCH_HEAD | sed "s|^|$SRC/$path/|" >> "$changed"
+    git -C "$path" checkout -q --detach FETCH_HEAD
+    sed -i "/path=\"$(sed 's/[\/&]/\\&/g' <<< "$path")\"/s/revision=\"[0-9a-f]*\"/revision=\"$new\"/" "$pinned"
+  done < <(python3 -I - "$pinned" <<'PY'
+import sys, xml.etree.ElementTree as ET
+for p in ET.parse(sys.argv[1]).getroot().iter('project'):
+    if p.get('remote') == 'me' and p.get('upstream'):
+        print(p.get('path'), p.get('upstream'))
+PY
+)
 fi
 
 bash "$GITHUB_WORKSPACE/scripts/extract-vendor.sh"
@@ -58,5 +80,9 @@ fi
 echo "Normalising source mtimes"
 find "$SRC" -mindepth 1 \( -path "$SRC/.repo" -o -path "$SRC/out" \) -prune -o -print0 \
   | xargs -0 -n 4000 -P "$(nproc)" touch -h -c -d @946684800
+if [[ -s $changed ]]; then
+  echo "Marking $(wc -l < "$changed") changed files as new"
+  xargs -d '\n' touch -h -c < "$changed"
+fi
 
 df -h /build
