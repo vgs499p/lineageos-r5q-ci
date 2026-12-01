@@ -74,7 +74,8 @@ _chunk)  # called by split --filter: chunk data on stdin, name in $2
   ;;
 
 next)
-  : "${NEW_STATE_TAG:?}"
+  # $GITHUB_ENV only reaches later steps; save and next usually share one step.
+  NEW_STATE_TAG=${NEW_STATE_TAG:-state-${DEVICE:?}-${GITHUB_RUN_ID:?}}
   gh workflow run build.yml --ref "$GITHUB_REF_NAME" \
     -f device="$DEVICE" -f lunch_target="$LUNCH_TARGET" -f lineage_branch="$LINEAGE_BRANCH" \
     -f max_stages="$MAX_STAGES" -f stage="$(( STAGE + 1 ))" -f state_tag="$NEW_STATE_TAG"
