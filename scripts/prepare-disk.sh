@@ -73,7 +73,7 @@ if $separate_mnt; then add_loop /mnt 1; fi
 sudo mkfs.btrfs -q -f -L build -d single -m single "${devs[@]}"
 sudo btrfs device scan >/dev/null
 sudo mkdir -p "$MNT"
-sudo mount -o compress-force=zstd:1,noatime,space_cache=v2 "${devs[0]}" "$MNT"
+sudo mount -o compress-force=zstd:3,noatime,space_cache=v2 "${devs[0]}" "$MNT"
 sudo chown "$(id -u):$(id -g)" "$MNT"
 
 size_gb=$(( $(df --output=size -k "$MNT" | tail -1) / 1048576 ))

@@ -46,15 +46,31 @@ run_m() {  # run_m TARGET: m TARGET until the deadline, SIGINT on timeout
 
 # Phase 1: Soong/Kati analysis only. It needs more memory than RAM + zram + the disk
 # swap file, so a temporary swap file on the build volume is added just for it, and
-# removed again before compiling so out/ gets the space back.
+# removed again before compiling so out/ gets the space back. Later stages restore a
+# large out/ and only re-check the analysis (a few minutes), so the file is sized to
+# the free space, keeping some for the build, and skipped when too little is left.
 ANALYSIS_SWAP_GB=${ANALYSIS_SWAP_GB:-40}
-sudo btrfs filesystem mkswapfile --size "${ANALYSIS_SWAP_GB}g" /build/analysis.swap
-sudo swapon --priority 1 /build/analysis.swap
+SWAP_KEEP_FREE_GB=${SWAP_KEEP_FREE_GB:-12}
+free_gb=$(( $(df --output=avail -k /build | tail -1) / 1048576 ))
+swap_gb=$(( free_gb - SWAP_KEEP_FREE_GB ))
+(( swap_gb > ANALYSIS_SWAP_GB )) && swap_gb=$ANALYSIS_SWAP_GB
+sudo rm -f /build/analysis.swap
+use_swap=false
+if (( swap_gb >= 4 )) \
+   && sudo btrfs filesystem mkswapfile --size "${swap_gb}g" /build/analysis.swap \
+   && sudo swapon --priority 1 /build/analysis.swap; then
+  use_swap=true
+  echo "Analysis swap: ${swap_gb}G (${free_gb}G free on /build)"
+else
+  sudo rm -f /build/analysis.swap
+  echo "No analysis swap (${free_gb}G free on /build)"
+fi
 set +e
 run_m nothing
 rc=$?
 set -e
-sudo swapoff /build/analysis.swap && sudo rm -f /build/analysis.swap
+if $use_swap; then sudo swapoff /build/analysis.swap; fi
+sudo rm -f /build/analysis.swap
 
 # Phase 2: the real build, if analysis finished in time
 if (( rc == 0 )); then
