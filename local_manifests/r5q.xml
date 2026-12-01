@@ -18,11 +18,4 @@
   <!-- From LineageOS, not in the default 24.0 manifest -->
   <project path="hardware/samsung" name="LineageOS/android_hardware_samsung"
            remote="github" revision="lineage-24.0" />
-  <!-- GNU ld for the 4.14 kernel (clang compiles, GNU ld links), as in the gts6l port -->
-  <project path="prebuilts/gcc/linux-x86/aarch64/aarch64-linux-android-4.9"
-           name="LineageOS/android_prebuilts_gcc_linux-x86_aarch64_aarch64-linux-android-4.9"
-           remote="github" revision="lineage-19.1" clone-depth="1" />
-  <project path="prebuilts/gcc/linux-x86/arm/arm-linux-androideabi-4.9"
-           name="LineageOS/android_prebuilts_gcc_linux-x86_arm_arm-linux-androideabi-4.9"
-           remote="github" revision="lineage-19.1" clone-depth="1" />
 </manifest>

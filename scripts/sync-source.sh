@@ -30,6 +30,10 @@ else
   if compgen -G "$GITHUB_WORKSPACE/local_manifests/*.xml" >/dev/null; then
     # The manifests name lineage-24.0 branches; follow the branch being built.
     for f in "$GITHUB_WORKSPACE"/local_manifests/*.xml; do
+      if [[ $(basename "$f") == gcc-prebuilts.xml ]] \
+         && grep -rqs 'path="prebuilts/gcc/linux-x86/aarch64/aarch64-linux-android-4.9"' .repo/manifests/; then
+        echo "GCC 4.9 prebuilts already in the LineageOS manifest"; continue
+      fi
       sed "s/\"lineage-24\.0/\"$LINEAGE_BRANCH/g" "$f" > ".repo/local_manifests/$(basename "$f")"
     done
   else
