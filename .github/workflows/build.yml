@@ -112,5 +112,6 @@ jobs:
           path: |
             /build/src/out/error.log
             /build/src/out/verbose.log*
+            /build/src/out/soong/soong.*.variables
           if-no-files-found: ignore
           retention-days: 7
