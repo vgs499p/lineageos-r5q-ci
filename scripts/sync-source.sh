@@ -28,7 +28,10 @@ if [[ -f $pinned ]]; then
 else
   mkdir -p .repo/local_manifests
   if compgen -G "$GITHUB_WORKSPACE/local_manifests/*.xml" >/dev/null; then
-    cp "$GITHUB_WORKSPACE"/local_manifests/*.xml .repo/local_manifests/
+    # The manifests name lineage-24.0 branches; follow the branch being built.
+    for f in "$GITHUB_WORKSPACE"/local_manifests/*.xml; do
+      sed "s/\"lineage-24\.0/\"$LINEAGE_BRANCH/g" "$f" > ".repo/local_manifests/$(basename "$f")"
+    done
   else
     echo "::warning::No local_manifests/*.xml found; syncing LineageOS without device trees"
   fi
