@@ -75,6 +75,10 @@ if [[ ${PRUNE_REPO:-1} == 1 ]]; then
   # The build doesn't need git history. Dropping the object store frees ~15-25 GB.
   # Side effect: `git` no longer works inside the tree (most build scripts don't care).
   rm -rf .repo/project-objects .repo/projects
+  # Lineage's build-manifest.xml rule runs `repo manifest -r`, which needs the
+  # projects removed above. Answer it with the same manifest, saved in pinned.xml.
+  printf '#!/usr/bin/env python3\nimport sys\nsys.stdout.write(open("%s").read())\n' \
+    "$pinned" > .repo/repo/repo
 fi
 
 echo "Normalising source mtimes"
