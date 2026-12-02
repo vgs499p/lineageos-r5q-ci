@@ -71,6 +71,13 @@ fi
 
 bash "$GITHUB_WORKSPACE/scripts/extract-vendor.sh"
 
+# vendor/samsung is regenerated from the device trees every stage. When those
+# changed (proprietary-files.txt, blob fixups), its Android.bp and fixed-up blobs
+# may differ too, so mark all of it as new; re-copying blobs is cheap.
+if grep -q "^$SRC/device/samsung/" "$changed"; then
+  find "$SRC/vendor/samsung" -type f >> "$changed"
+fi
+
 if [[ ${PRUNE_REPO:-1} == 1 ]]; then
   # The build doesn't need git history. Dropping the object store frees ~15-25 GB.
   # Side effect: `git` no longer works inside the tree (most build scripts don't care).
