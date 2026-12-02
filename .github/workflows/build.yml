@@ -96,6 +96,15 @@ jobs:
           bash scripts/state.sh save
           bash scripts/state.sh next
 
+      # A real build error still keeps this stage's work: the retry, started by hand
+      # once the cause is fixed, resumes from this tag instead of the previous one.
+      - name: Save state after a failed build
+        if: failure() && steps.build.outcome == 'failure'
+        run: |
+          find "$SRC" -mindepth 1 -maxdepth 1 ! -name out -exec rm -rf {} +
+          bash scripts/state.sh save
+          echo "::notice::Build failed; progress saved to state-${DEVICE}-${GITHUB_RUN_ID} (resume with stage=${STAGE})"
+
       - name: Publish ROM
         if: steps.build.outputs.result == 'done'
         run: bash scripts/publish.sh
