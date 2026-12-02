@@ -72,6 +72,27 @@ set -e
 if $use_swap; then sudo swapoff /build/analysis.swap; fi
 sudo rm -f /build/analysis.swap
 
+# Compiling needs much less swap than analysis (~10 GB, mostly in zram), while
+# packing the OTA needs extra disk. Shrink the disk swap file on / and add the
+# freed space to /build as another device.
+GROW_GB=${GROW_AFTER_ANALYSIS_GB:-18}
+if (( rc == 0 && GROW_GB > 0 )) && [[ -f /swapfile ]]; then
+  old_gb=$(( $(stat -c %s /swapfile) / 1073741824 ))
+  if (( old_gb > GROW_GB )) && sudo swapoff /swapfile; then
+    sudo rm -f /swapfile
+    sudo fallocate -l "$(( old_gb - GROW_GB ))G" /swapfile && sudo chmod 600 /swapfile \
+      && sudo mkswap -q /swapfile && sudo swapon --priority 10 /swapfile \
+      || echo "::warning::could not recreate the smaller disk swap"
+    size=$(( $(df --output=avail -k / | tail -1) / 1048576 - ${ROOT_RESERVE_GB:-6} ))
+    if (( size >= 4 )) && sudo fallocate -l "${size}G" /build2.img; then
+      sudo btrfs device add -f "$(sudo losetup --find --show /build2.img)" /build \
+        && echo "Added ${size}G to /build; disk swap now $(( old_gb - GROW_GB ))G" \
+        || echo "::warning::could not grow /build"
+    fi
+  fi
+fi
+df -h /build; free -g
+
 # Phase 2: the real build, if analysis finished in time
 if (( rc == 0 )); then
   set +e
