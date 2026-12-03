@@ -16,7 +16,7 @@ sha256sum "${files[@]}" > SHA256SUMS
 files+=(SHA256SUMS)
 
 tag="lineage-${DEVICE}-$(date -u +%Y%m%d-%H%M)"
-gh release create "$tag" "${files[@]}" --prerelease --target "$GITHUB_SHA" \
+gh release create "$tag" "${files[@]}" -R "$GITHUB_REPOSITORY" --prerelease --target "$GITHUB_SHA" \
   --title "LineageOS for $DEVICE (unofficial test build)" \
   --notes "Built by CI from \`$LINEAGE_BRANCH\`, \`$LUNCH_TARGET\`. Unofficial and untested. Flash at your own risk."
 echo "Published $tag" | tee -a "$GITHUB_STEP_SUMMARY"
