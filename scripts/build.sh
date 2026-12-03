@@ -21,6 +21,13 @@ echo "Stage $STAGE: building for up to $minutes min (setup took $elapsed min)"
   done ) &
 monitor=$!
 
+# Peak RAM + swap in use, sampled every 15 s (the [monitor] lines are only every 10 min)
+( peak=0; while sleep 15; do
+    used=$(free -m | awk '/Mem/{m=$3} /Swap/{s=$3} END{print m+s}')
+    (( used > peak )) && { peak=$used; echo "peak RAM+swap: ${peak} MiB at $(date -u +%H:%M:%S)" > /build/state/memory-peak.txt; }
+  done ) &
+peak_monitor=$!
+
 deadline=$(( $(date +%s) + minutes * 60 ))
 
 # Keep the runner agent alive under memory pressure: exempt it from the OOM killer
@@ -72,6 +79,14 @@ set -e
 if $use_swap; then sudo swapoff /build/analysis.swap; fi
 sudo rm -f /build/analysis.swap
 
+if [[ ${ANALYSIS_ONLY:-false} == true ]]; then
+  kill "$monitor" "$peak_monitor" 2>/dev/null || true
+  echo "::notice::Analysis exit code $rc; $(cat /build/state/memory-peak.txt 2>/dev/null || echo 'no peak recorded')"
+  free -g; swapon --show
+  if (( rc == 0 )); then echo "result=analysis" >> "$GITHUB_OUTPUT"; exit 0; fi
+  echo "::error::Analysis failed (exit $rc). See out/error.log"; exit "$rc"
+fi
+
 # Compiling needs much less swap than analysis (~10 GB, mostly in zram), while
 # packing the OTA needs extra disk. Shrink the disk swap file on / and add the
 # freed space to /build as another device.
@@ -100,7 +115,7 @@ if (( rc == 0 )); then
   rc=$?
   set -e
 fi
-kill "$monitor" 2>/dev/null || true
+kill "$monitor" "$peak_monitor" 2>/dev/null || true
 
 case $rc in
   0)       echo "result=done"    >> "$GITHUB_OUTPUT"; echo "Build finished" ;;

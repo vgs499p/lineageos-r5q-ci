@@ -76,12 +76,20 @@ PY
 )
 fi
 
-bash "$GITHUB_WORKSPACE/scripts/extract-vendor.sh"
+# Device trees kept in this repo (trees/) are copied over the synced source.
+if [[ -d $GITHUB_WORKSPACE/trees ]]; then
+  cp -a "$GITHUB_WORKSPACE/trees/." "$SRC/"
+  find "$GITHUB_WORKSPACE/trees" -type f | sed "s|^$GITHUB_WORKSPACE/trees/|$SRC/|" >> "$changed"
+fi
+
+if [[ -n ${VENDOR_REPO:-} ]]; then
+  bash "$GITHUB_WORKSPACE/scripts/extract-vendor.sh"
+fi
 
 # vendor/samsung is regenerated from the device trees every stage. When those
 # changed (proprietary-files.txt, blob fixups), its Android.bp and fixed-up blobs
 # may differ too, so mark all of it as new; re-copying blobs is cheap.
-if grep -q "^$SRC/device/samsung/" "$changed"; then
+if [[ -d $SRC/vendor/samsung ]] && grep -q "^$SRC/device/samsung/" "$changed"; then
   find "$SRC/vendor/samsung" -type f >> "$changed"
 fi
 

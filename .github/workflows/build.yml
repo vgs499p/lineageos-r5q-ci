@@ -24,6 +24,9 @@ on:
       state_tag:
         description: Internal. Leave empty
         default: ""
+      analysis_only:
+        description: Stop after Soong/Kati analysis and report peak memory (no compile)
+        default: "false"
 
 permissions:
   contents: write   # create/delete state + output releases
@@ -46,10 +49,9 @@ jobs:
       MAX_STAGES: ${{ inputs.max_stages }}
       STAGE: ${{ inputs.stage }}
       STATE_TAG: ${{ inputs.state_tag }}
+      ANALYSIS_ONLY: ${{ inputs.analysis_only }}
       SRC: /build/src
-      VENDOR_TOKEN: ${{ secrets.VENDOR_TOKEN }}   # read-only token for the private blob repo
-      VENDOR_REPO: vgs499p/proprietary_vendor_samsung_r5q
-      FW_TAG: fw-G770FXXS9HXA1
+      VENDOR_REPO: ""                 # wingray needs no proprietary blobs to build
       OUT_DIR: /build/src/out       # Android 17 requires OUT_DIR inside the tree; same path every stage
       SOONG_NINJA: ninja            # resume relies on ninja's mtime checks
       BUILD_USERNAME: builder        # constant, so build info doesn't change between stages
@@ -89,7 +91,7 @@ jobs:
         run: bash scripts/build.sh
 
       - name: Save state and queue next stage
-        if: steps.build.outputs.result == 'timeout'
+        if: steps.build.outputs.result == 'timeout' && inputs.analysis_only != 'true'
         run: |
           # The next stage re-syncs the source; keep only out/ to free space and inodes
           find "$SRC" -mindepth 1 -maxdepth 1 ! -name out -exec rm -rf {} +
@@ -99,7 +101,7 @@ jobs:
       # A real build error still keeps this stage's work: the retry, started by hand
       # once the cause is fixed, resumes from this tag instead of the previous one.
       - name: Save state after a failed build
-        if: failure() && steps.build.outcome == 'failure'
+        if: failure() && steps.build.outcome == 'failure' && inputs.analysis_only != 'true'
         run: |
           find "$SRC" -mindepth 1 -maxdepth 1 ! -name out -exec rm -rf {} +
           bash scripts/state.sh save
@@ -114,7 +116,7 @@ jobs:
         run: gh release delete "$STATE_TAG" --cleanup-tag -y
 
       - name: Upload logs
-        if: failure()
+        if: failure() || inputs.analysis_only == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: logs-stage-${{ inputs.stage }}
@@ -122,5 +124,6 @@ jobs:
             /build/src/out/error.log
             /build/src/out/verbose.log*
             /build/src/out/soong/soong.*.variables
+            /build/state/memory-peak.txt
           if-no-files-found: ignore
           retention-days: 7
