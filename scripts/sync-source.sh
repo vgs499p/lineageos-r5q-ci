@@ -41,7 +41,14 @@ else
   fi
 fi
 
-repo sync "${args[@]}" || { echo "Sync failed, retrying gently"; repo sync "${args[@]}" -j4; }
+repo sync "${args[@]}" || {
+  echo "Sync failed, retrying gently"
+  df -h /build; sudo btrfs filesystem usage /build | head -12 || true
+  du -sh .repo/project-objects .repo/projects 2>/dev/null | cat
+  du -s .repo/project-objects/* 2>/dev/null | sort -n | tail -5
+  find .repo -name 'tmp_pack_*' -delete 2>/dev/null || true
+  repo sync "${args[@]}" -j4
+}
 
 changed=$STATE_DIR/changed-files
 : > "$changed"
