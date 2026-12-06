@@ -76,10 +76,10 @@ PY
 )
 fi
 
-# Device trees kept in this repo (trees/) are copied over the synced source.
-if [[ -d $GITHUB_WORKSPACE/trees ]]; then
-  cp -a "$GITHUB_WORKSPACE/trees/." "$SRC/"
-  find "$GITHUB_WORKSPACE/trees" -type f | sed "s|^$GITHUB_WORKSPACE/trees/|$SRC/|" >> "$changed"
+# Device trees kept in this repo (device-trees/; trees/ is gitignored) are copied over the synced source.
+if [[ -d $GITHUB_WORKSPACE/device-trees ]]; then
+  cp -a "$GITHUB_WORKSPACE/device-trees/." "$SRC/"
+  find "$GITHUB_WORKSPACE/device-trees" -type f | sed "s|^$GITHUB_WORKSPACE/device-trees/|$SRC/|" >> "$changed"
 fi
 
 if [[ -n ${VENDOR_REPO:-} ]]; then
